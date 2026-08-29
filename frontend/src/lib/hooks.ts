@@ -4,16 +4,40 @@ import { useQuery } from "@tanstack/react-query";
 import type { Job, Station } from "./types";
 import { isTerminal } from "./phases";
 
+/**
+ * A crashed or timed-out serverless function returns no body at all, and
+ * `res.json()` then throws "Unexpected end of JSON input" — which tells the
+ * rider nothing about what actually happened. Read the text first and report
+ * the status.
+ */
+export async function readJson(res: Response) {
+  const text = await res.text();
+  if (!text) {
+    throw new Error(
+      res.ok
+        ? `The server returned an empty response (${res.status}).`
+        : `The server failed with status ${res.status} and no message.`
+    );
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`Unexpected response from the server (${res.status}).`);
+  }
+}
+
 const json = async (url: string) => {
   const r = await fetch(url);
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? r.statusText);
-  return r.json();
+  const data = await readJson(r);
+  if (!r.ok) throw new Error(data.error ?? r.statusText);
+  return data;
 };
 
 export type AppConfig = {
   chainId: number;
   treasury: string | null;
-  priceMon: string;
+  prices: Record<string, string>;
+  sharedStore: boolean;
   backend: {
     reachable: boolean;
     health: { status?: string; busy?: { id: string } | null } | null;

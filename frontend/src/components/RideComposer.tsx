@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { useQueryClient } from "@tanstack/react-query";
 import { StationPicker } from "./StationPicker";
-import { useBalance, useStations, type AppConfig } from "@/lib/hooks";
+import { useBalance, useStations, type AppConfig, readJson } from "@/lib/hooks";
 import { ASSETS, ASSET_IDS, fmtAsset, type AssetId } from "@/lib/assets";
 import { Arrow, Spinner } from "./Icons";
 
@@ -68,7 +68,7 @@ export function RideComposer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ from, to, passengers, address, asset }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) throw new Error(describe(data));
       await qc.invalidateQueries({ queryKey: ["balance", address] });
       onBooked(data.jobId);

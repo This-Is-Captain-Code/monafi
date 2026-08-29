@@ -1,17 +1,16 @@
 import "server-only";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
 import type { AssetId } from "./assets";
+import { store } from "./ledgerStore";
 
 /**
  * Rider balances.
  *
  * An append-only ledger: every credit and debit is a row, and a balance is the
- * sum of the rows for an address. Nothing is ever mutated in place, so a
- * balance can always be explained by the entries that produced it.
+ * sum of the rows for one address and one asset. Nothing is mutated in place,
+ * so a balance can always be explained by the entries that produced it.
  *
- * This is money, so it is written to disk rather than kept in memory — a
- * restart must not hand everyone a zero balance, or forget what they spent.
+ * Where the rows live is `ledgerStore`'s problem — a file on a single server,
+ * Redis when there is more than one instance.
  */
 
 export type Entry = {
@@ -31,120 +30,60 @@ export type Entry = {
   note?: string;
 };
 
-const FILE =
-  process.env.LEDGER_FILE ?? join(process.cwd(), ".data", "ledger.json");
-
-type State = { entries: Entry[] };
-
-let cache: State | null = null;
-
-/** All writes go through one chain so concurrent bookings cannot interleave a
- *  read-modify-write and lose an entry. */
-let queue: Promise<unknown> = Promise.resolve();
-
-const serialize = <T>(fn: () => Promise<T>): Promise<T> => {
-  const next = queue.then(fn, fn);
-  queue = next.catch(() => {});
-  return next;
-};
-
-async function load(): Promise<State> {
-  if (cache) return cache;
-  try {
-    const state = JSON.parse(await readFile(FILE, "utf8")) as State;
-    // Rows written before USDC support have no asset; they were all MON.
-    for (const e of state.entries) if (!e.asset) e.asset = "MON";
-    cache = state;
-  } catch {
-    cache = { entries: [] };
-  }
-  return cache;
-}
-
-async function persist(state: State) {
-  await mkdir(dirname(FILE), { recursive: true });
-  // Write beside the real file and rename, so a crash mid-write cannot leave a
-  // half-written ledger behind.
-  const tmp = `${FILE}.${process.pid}.tmp`;
-  await writeFile(tmp, JSON.stringify(state, null, 2), "utf8");
-  await rename(tmp, FILE);
-}
-
-const sum = (entries: Entry[], address: string, asset: AssetId) =>
-  entries
-    .filter((e) => e.address === address.toLowerCase() && e.asset === asset)
-    .reduce((acc, e) => acc + BigInt(e.amount), 0n);
-
 let counter = 0;
 const newId = () => `${Date.now().toString(36)}-${(counter++).toString(36)}`;
 
-async function append(entry: Omit<Entry, "id" | "at">) {
-  const state = await load();
-  const row: Entry = {
-    ...entry,
-    address: entry.address.toLowerCase(),
-    id: newId(),
-    at: Date.now(),
-  };
-  state.entries.push(row);
-  await persist(state);
-  return row;
-}
+const row = (e: Omit<Entry, "id" | "at">): Entry => ({
+  ...e,
+  address: e.address.toLowerCase(),
+  id: newId(),
+  at: Date.now(),
+});
+
+const sumOf = (rows: Entry[], asset: AssetId) =>
+  rows.reduce((acc, e) => (e.asset === asset ? acc + BigInt(e.amount) : acc), 0n);
 
 export const ledger = {
   /** Spendable balance of one asset, in that asset's base units. */
-  balanceOf: (address: string, asset: AssetId) =>
-    serialize(async () => sum((await load()).entries, address, asset)),
+  balanceOf: async (address: string, asset: AssetId) =>
+    sumOf(await store.entries(address), asset),
 
-  history: (address: string, limit = 20) =>
-    serialize(async () =>
-      (await load()).entries
-        .filter((e) => e.address === address.toLowerCase())
-        .slice(-limit)
-        .reverse()
-    ),
+  history: async (address: string, limit = 20) =>
+    (await store.entries(address)).slice(-limit).reverse(),
 
   /** Has this payment already been credited? Keeps a topup single-use. */
-  txCredited: (txHash: string) =>
-    serialize(async () =>
-      (await load()).entries.some(
-        (e) => e.kind === "topup" && e.txHash?.toLowerCase() === txHash.toLowerCase()
-      )
-    ),
+  txCredited: (txHash: string) => store.hasTopup(txHash),
 
-  credit: (address: string, asset: AssetId, amount: bigint, txHash: string) =>
-    serialize(async () => {
-      const state = await load();
-      // Re-check inside the lock: two requests carrying the same hash must not
-      // both pass the check and both credit.
+  credit: async (address: string, asset: AssetId, amount: bigint, txHash: string) => {
+    // Claim the hash first: two requests carrying the same payment must not
+    // both pass the check and both credit.
+    if (!(await store.markTopup(txHash))) return null;
+
+    return store.transact(address, (rows, push) => {
       if (
-        state.entries.some(
+        rows.some(
           (e) => e.kind === "topup" && e.txHash?.toLowerCase() === txHash.toLowerCase()
         )
       ) {
         return null;
       }
-      return append({
-        address,
-        asset,
-        amount: amount.toString(),
-        kind: "topup",
-        txHash,
-      });
-    }),
+      const entry = row({ address, asset, amount: amount.toString(), kind: "topup", txHash });
+      push(entry);
+      return entry;
+    });
+  },
 
   /** Debit for a booking. Returns null if the balance will not cover it. */
-  hold: (
+  hold: async (
     address: string,
     asset: AssetId,
     amount: bigint,
     jobId: string,
     note?: string
-  ) =>
-    serialize(async () => {
-      const state = await load();
-      if (sum(state.entries, address, asset) < amount) return null;
-      return append({
+  ) => {
+    const entry = await store.transact(address, (rows, push) => {
+      if (sumOf(rows, asset) < amount) return null;
+      const e = row({
         address,
         asset,
         amount: (-amount).toString(),
@@ -152,29 +91,56 @@ export const ledger = {
         jobId,
         note,
       });
-    }),
+      push(e);
+      return e;
+    });
+    if (entry) await store.linkJob(jobId, address);
+    return entry;
+  },
 
   /** Give a debit back when the booking never produced a ticket. */
-  release: (jobId: string, note: string) =>
-    serialize(async () => {
-      const state = await load();
-      const held = state.entries.find((e) => e.kind === "hold" && e.jobId === jobId);
-      if (!held) return null;
-      if (state.entries.some((e) => e.kind === "release" && e.jobId === jobId)) {
-        return null; // already refunded
-      }
-      return append({
-        address: held.address,
-        asset: held.asset,
-        amount: (-BigInt(held.amount)).toString(),
+  release: async (jobId: string, note: string) => {
+    const held = await ledger.heldFor(jobId);
+    if (!held) return null;
+
+    return store.transact(held.address, (rows, push) => {
+      if (!rows.some((e) => e.kind === "hold" && e.jobId === jobId)) return null;
+      if (rows.some((e) => e.kind === "release" && e.jobId === jobId)) return null;
+      const source = rows.find((e) => e.kind === "hold" && e.jobId === jobId)!;
+      const entry = row({
+        address: source.address,
+        asset: source.asset,
+        amount: (-BigInt(source.amount)).toString(),
         kind: "release",
         jobId,
         note,
       });
-    }),
+      push(entry);
+      return entry;
+    });
+  },
 
-  heldFor: (jobId: string) =>
-    serialize(async () =>
-      (await load()).entries.find((e) => e.kind === "hold" && e.jobId === jobId) ?? null
-    ),
+  /** Move an existing hold onto the real job id once the agent has started. */
+  rekeyHold: async (fromJobId: string, toJobId: string) => {
+    const address = await store.jobAddress(fromJobId);
+    if (!address) return null;
+    const moved = await store.transact(address, (rows) => {
+      const held = rows.find((e) => e.kind === "hold" && e.jobId === fromJobId);
+      if (!held) return null;
+      held.jobId = toJobId;
+      return held;
+    });
+    if (moved) {
+      await store.linkJob(toJobId, address);
+      await store.rewrite(address);
+    }
+    return moved;
+  },
+
+  heldFor: async (jobId: string) => {
+    const address = await store.jobAddress(jobId);
+    if (!address) return null;
+    const rows = await store.entries(address);
+    return rows.find((e) => e.kind === "hold" && e.jobId === jobId) ?? null;
+  },
 };

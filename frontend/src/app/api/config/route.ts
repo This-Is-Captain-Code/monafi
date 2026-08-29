@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { backend, BackendError } from "@/lib/backend";
-import { MONAD_CHAIN_ID, TREASURY, hasTreasury, PRICE_MON } from "@/lib/chain";
+import { MONAD_CHAIN_ID, TREASURY, hasTreasury } from "@/lib/chain";
+import { usingSharedStore } from "@/lib/ledgerStore";
+import { ASSETS } from "@/lib/assets";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +24,10 @@ export async function GET() {
   return NextResponse.json({
     chainId: MONAD_CHAIN_ID,
     treasury: hasTreasury ? TREASURY : null,
-    priceMon: PRICE_MON,
+    prices: Object.fromEntries(
+      Object.values(ASSETS).map((a) => [a.id, a.pricePerRide])
+    ),
+    sharedStore: usingSharedStore,
     backend: { reachable, health, login },
   });
 }

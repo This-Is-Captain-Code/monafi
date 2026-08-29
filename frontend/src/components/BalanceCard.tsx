@@ -13,7 +13,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { TREASURY, hasTreasury, monad, txUrl } from "@/lib/chain";
 import { ASSETS, ASSET_IDS, fmtAsset, toUnits, type AssetId } from "@/lib/assets";
-import { useBalance } from "@/lib/hooks";
+import { useBalance, readJson } from "@/lib/hooks";
 import { Link, Spinner, Wallet } from "./Icons";
 
 const PRESETS: Record<AssetId, string[]> = {
@@ -82,7 +82,7 @@ export function BalanceCard() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ address, txHash, asset }),
         });
-        const data = await res.json();
+        const data = await readJson(res);
         if (!res.ok) throw new Error(describe(data));
         await qc.invalidateQueries({ queryKey: ["balance", address] });
         setOpen(false);
@@ -146,7 +146,7 @@ export function BalanceCard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ address, txHash: recoverHash.trim(), asset }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) throw new Error(describe(data));
       await qc.invalidateQueries({ queryKey: ["balance", address] });
       setRecoverNote("Credited.");
