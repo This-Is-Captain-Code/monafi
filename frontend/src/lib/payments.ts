@@ -1,13 +1,14 @@
 import "server-only";
 import {
   createPublicClient,
-  formatEther,
+  decodeEventLog,
+  erc20Abi,
   http,
-  parseEther,
   type Address,
   type Hash,
 } from "viem";
-import { monad, MONAD_RPC_URL, TREASURY, hasTreasury, PRICE_MON } from "./chain";
+import { assetOf, type AssetId } from "./assets";
+import { monad, MONAD_RPC_URL, TREASURY, hasTreasury } from "./chain";
 
 /**
  * A booking is unlocked by one thing: a confirmed MON transfer from the rider
@@ -19,8 +20,6 @@ export const publicClient = createPublicClient({
   chain: monad,
   transport: http(MONAD_RPC_URL),
 });
-
-export const priceWei = () => parseEther(PRICE_MON);
 
 export type Verdict =
   | { ok: true; value: bigint }
@@ -75,10 +74,46 @@ async function trace(hash: Hash): Promise<CallFrame | null> {
  * the connected rider is responsible for. The amount is whatever they sent —
  * it becomes their spendable balance.
  */
+/**
+ * ERC-20 top-ups are read from the receipt's Transfer logs rather than a trace:
+ * the log's `from` topic is the token holder that actually moved the balance,
+ * which is the connected account even when a smart wallet or relayer signed
+ * the transaction.
+ */
+function collectErc20(
+  receipt: { logs: readonly { address: string; topics: readonly string[]; data: string }[] },
+  token: string,
+  treasury: string
+) {
+  let total = 0n;
+  const senders = new Set<string>();
+
+  for (const log of receipt.logs) {
+    if (log.address.toLowerCase() !== token) continue;
+    let ev;
+    try {
+      ev = decodeEventLog({
+        abi: erc20Abi,
+        data: log.data as `0x${string}`,
+        topics: log.topics as [signature: `0x${string}`, ...args: `0x${string}`[]],
+      });
+    } catch {
+      continue; // not a Transfer/Approval we understand
+    }
+    if (ev.eventName !== "Transfer") continue;
+    const { from, to, value } = ev.args as { from: string; to: string; value: bigint };
+    if (to.toLowerCase() !== treasury) continue;
+    total += value;
+    senders.add(from.toLowerCase());
+  }
+
+  return { total, senders };
+}
+
 export async function verifyPayment(
   hash: Hash,
   payer: Address,
-  minimumWei = 1n
+  asset: AssetId
 ): Promise<Verdict> {
   if (!hasTreasury) return { ok: false, reason: "treasury_not_configured" };
 
@@ -93,20 +128,32 @@ export async function verifyPayment(
   const tx = await publicClient.getTransaction({ hash });
   const treasury = TREASURY.toLowerCase();
   const claimant = payer.toLowerCase();
+  const meta = assetOf(asset);
 
-  const frame = await trace(hash);
-  const { total, senders } = frame
-    ? collect(frame, treasury)
-    : collect(
-        { from: tx.from, to: tx.to ?? undefined, value: "0x" + tx.value.toString(16) },
-        treasury
-      );
+  let total: bigint;
+  let senders: Set<string>;
+
+  if (meta.address) {
+    ({ total, senders } = collectErc20(receipt, meta.address.toLowerCase(), treasury));
+  } else {
+    const frame = await trace(hash);
+    ({ total, senders } = frame
+      ? collect(frame, treasury)
+      : collect(
+          { from: tx.from, to: tx.to ?? undefined, value: "0x" + tx.value.toString(16) },
+          treasury
+        ));
+  }
 
   if (total === 0n)
     return {
       ok: false,
       reason: "payment_to_wrong_address",
-      info: { sentTo: tx.to ?? "contract creation", treasury: TREASURY },
+      info: {
+        asset,
+        sentTo: tx.to ?? "contract creation",
+        treasury: TREASURY,
+      },
     };
 
   // The rider must be responsible for the money: either they signed the
@@ -123,12 +170,6 @@ export async function verifyPayment(
       },
     };
 
-  if (total < minimumWei)
-    return {
-      ok: false,
-      reason: "payment_too_small",
-      info: { paid: formatEther(total), required: formatEther(minimumWei) },
-    };
 
   return { ok: true, value: total };
 }

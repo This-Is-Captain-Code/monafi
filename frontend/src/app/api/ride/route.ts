@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAddress } from "viem";
 import { backend, BackendError } from "@/lib/backend";
-import { priceWei } from "@/lib/payments";
+import { isAssetId, priceOf, type AssetId } from "@/lib/assets";
 import { ledger } from "@/lib/ledger";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +17,11 @@ export async function POST(req: Request) {
     to?: string;
     passengers?: number;
     address?: string;
+    asset?: string;
   };
 
   const { from, to, address } = body;
+  const asset: AssetId = isAssetId(body.asset) ? body.asset : "MON";
   const passengers = Math.min(Math.max(Number(body.passengers ?? 1), 1), 6);
 
   if (!from || !to)
@@ -27,12 +29,13 @@ export async function POST(req: Request) {
   if (!address || !isAddress(address))
     return NextResponse.json({ error: "bad_address" }, { status: 400 });
 
-  const cost = priceWei() * BigInt(passengers);
-  const balance = await ledger.balanceOf(address);
+  const cost = priceOf(asset) * BigInt(passengers);
+  const balance = await ledger.balanceOf(address, asset);
   if (balance < cost) {
     return NextResponse.json(
       {
         error: "insufficient_balance",
+        asset,
         need: cost.toString(),
         have: balance.toString(),
       },
@@ -53,20 +56,21 @@ export async function POST(req: Request) {
     );
   }
 
-  const held = await ledger.hold(address, cost, job.job_id, `${from} → ${to}`);
+  const held = await ledger.hold(address, asset, cost, job.job_id, `${from} → ${to}`);
   if (!held) {
     // Balance moved between the check and the debit. Do not let the ride run
     // for free — stop the agent and hand back the error.
     await backend.cancel(job.job_id).catch(() => {});
-    return NextResponse.json({ error: "insufficient_balance" }, { status: 402 });
+    return NextResponse.json({ error: "insufficient_balance", asset }, { status: 402 });
   }
 
   return NextResponse.json(
     {
       jobId: job.job_id,
       status: job.status,
+      asset,
       charged: cost.toString(),
-      balance: (await ledger.balanceOf(address)).toString(),
+      balance: (await ledger.balanceOf(address, asset)).toString(),
     },
     { status: 202 }
   );

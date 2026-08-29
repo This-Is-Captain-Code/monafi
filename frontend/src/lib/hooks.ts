@@ -61,6 +61,7 @@ export const useResolve = (q: string, enabled: boolean) =>
 export type LedgerEntry = {
   id: string;
   at: number;
+  asset: import("./assets").AssetId;
   amount: string;
   kind: "topup" | "hold" | "release";
   txHash?: string;
@@ -68,10 +69,17 @@ export type LedgerEntry = {
   note?: string;
 };
 
-export type BalanceInfo = {
+export type AssetBalance = {
   balance: string;
   pricePerRide: string;
   ridesLeft: number;
+  decimals: number;
+  symbol: string;
+  address: string | null;
+};
+
+export type BalanceInfo = {
+  balances: Record<import("./assets").AssetId, AssetBalance>;
   history: LedgerEntry[];
 };
 

@@ -23,10 +23,11 @@ export async function GET(
     await reconcile(job);
 
     const held = await ledger.heldFor(jobId);
-    const balance = held ? await ledger.balanceOf(held.address) : null;
+    const balance = held ? await ledger.balanceOf(held.address, held.asset) : null;
 
     return NextResponse.json({
       job,
+      asset: held?.asset ?? null,
       charged: held ? (-BigInt(held.amount)).toString() : null,
       balance: balance?.toString() ?? null,
     });

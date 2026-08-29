@@ -2,7 +2,7 @@
 
 import { useAccount } from "wagmi";
 import { useBalance } from "@/lib/hooks";
-import { fmtMon } from "@/lib/format";
+import { ASSET_IDS, ASSETS, fmtAsset } from "@/lib/assets";
 
 /**
  * Idle balances are the float. Blend's pitch is turning exactly that into a
@@ -21,9 +21,12 @@ export function YieldCard() {
   const { address } = useAccount();
   const { data: info } = useBalance(address);
 
-  const balance = BigInt(info?.balance ?? "0");
-  // Simple annualisation of the current idle balance — not accrued interest.
-  const projectedYear = (balance * BigInt(Math.round(APY * 100))) / 10_000n;
+  // Every idle balance is float, whichever token it is held in.
+  const rows = ASSET_IDS.map((id) => {
+    const balance = BigInt(info?.balances?.[id]?.balance ?? "0");
+    // Simple annualisation of the current idle balance — not accrued interest.
+    return { id, balance, projectedYear: (balance * BigInt(Math.round(APY * 100))) / 10_000n };
+  }).filter((r) => r.balance > 0n);
 
   return (
     <section className="card animate-risein overflow-hidden">
@@ -43,21 +46,30 @@ export function YieldCard() {
       </div>
 
       <div className="p-6">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="label">Idle right now</p>
-            <p className="mt-2 text-[31px] font-semibold leading-none tracking-tight">
-              {fmtMon(balance)} <span className="text-[16.5px] text-muted">MON</span>
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="label">At {APY}% APY</p>
-            <p className="mt-2 text-[31px] font-semibold leading-none tracking-tight text-ok">
-              +{fmtMon(projectedYear)}{" "}
-              <span className="text-[16.5px] text-muted">/yr</span>
-            </p>
-          </div>
-        </div>
+        {rows.length === 0 ? (
+          <p className="text-[14.5px] text-muted">
+            Nothing idle yet — top up and this is what the float would earn.
+          </p>
+        ) : (
+          rows.map((r) => (
+            <div key={r.id} className="flex items-end justify-between gap-4 [&+&]:mt-4">
+              <div>
+                <p className="label">Idle {ASSETS[r.id].symbol}</p>
+                <p className="mt-2 text-[31px] font-semibold leading-none tracking-tight">
+                  {fmtAsset(r.id, r.balance)}{" "}
+                  <span className="text-[16.5px] text-muted">{ASSETS[r.id].symbol}</span>
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="label">At {APY}% APY</p>
+                <p className="mt-2 text-[31px] font-semibold leading-none tracking-tight text-ok">
+                  +{fmtAsset(r.id, r.projectedYear)}{" "}
+                  <span className="text-[16.5px] text-muted">/yr</span>
+                </p>
+              </div>
+            </div>
+          ))
+        )}
 
         <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-[#0e0e10]">
           <div

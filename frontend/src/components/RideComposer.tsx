@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { useQueryClient } from "@tanstack/react-query";
 import { StationPicker } from "./StationPicker";
 import { useBalance, useStations, type AppConfig } from "@/lib/hooks";
-import { fmtMon } from "@/lib/format";
+import { ASSETS, ASSET_IDS, fmtAsset, type AssetId } from "@/lib/assets";
 import { Arrow, Spinner } from "./Icons";
 
 export function RideComposer({
@@ -23,12 +23,27 @@ export function RideComposer({
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [passengers, setPassengers] = useState(1);
+  const [asset, setAsset] = useState<AssetId>("MON");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const balance = BigInt(info?.balance ?? "0");
-  const price = BigInt(info?.pricePerRide ?? "0");
+  const row = info?.balances?.[asset];
+  const balance = BigInt(row?.balance ?? "0");
+  const price = BigInt(row?.pricePerRide ?? "0");
   const cost = price * BigInt(passengers);
+
+  // Land on whichever balance can actually cover a ride, so the rider is not
+  // told they are short while the other token sits funded.
+  const autoPicked = useRef(false);
+  useEffect(() => {
+    if (autoPicked.current || !info) return;
+    const funded = ASSET_IDS.find((id) => {
+      const r = info.balances[id];
+      return r && BigInt(r.balance) >= BigInt(r.pricePerRide) && BigInt(r.pricePerRide) > 0n;
+    });
+    if (funded && funded !== asset) setAsset(funded);
+    autoPicked.current = true;
+  }, [info, asset]);
   const shortOnFunds = isConnected && Boolean(info) && balance < cost;
 
   const backendBusy = Boolean(config?.backend.health?.busy);
@@ -51,7 +66,7 @@ export function RideComposer({
       const res = await fetch("/api/ride", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to, passengers, address }),
+        body: JSON.stringify({ from, to, passengers, address, asset }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(describe(data));
@@ -119,14 +134,30 @@ export function RideComposer({
         </div>
 
         <span className="ml-auto text-right">
-          <span className="block text-[19px] font-semibold">{fmtMon(cost)} MON</span>
+          <span className="block text-[19px] font-semibold">
+            {fmtAsset(asset, cost)} {ASSETS[asset].symbol}
+          </span>
           <span className="block text-[12.5px] text-muted">
-            {fmtMon(balance)} MON available
+            {fmtAsset(asset, balance)} available
           </span>
         </span>
       </div>
 
-      <button className="btn-primary mt-6 w-full py-3.5 text-[16.5px]" disabled={blocked} onClick={book}>
+      <div className="mt-4 flex gap-1 rounded-xl border border-edge bg-[#0e0e10] p-1">
+        {ASSET_IDS.map((id) => (
+          <button
+            key={id}
+            onClick={() => setAsset(id)}
+            className={`flex-1 rounded-lg py-2 text-[13.5px] font-semibold transition ${
+              asset === id ? "bg-accent/15 text-accent" : "text-muted hover:text-[#c9c9d2]"
+            }`}
+          >
+            Pay in {ASSETS[id].symbol}
+          </button>
+        ))}
+      </div>
+
+      <button className="btn-primary mt-3 w-full py-3.5 text-[16.5px]" disabled={blocked} onClick={book}>
         {busy && <Spinner />}
         {busy ? "Starting the agent…" : "Book with my balance"}
       </button>
@@ -135,7 +166,7 @@ export function RideComposer({
         {!isConnected
           ? "Connect a wallet to book."
           : shortOnFunds
-            ? `Not enough balance — this ride costs ${fmtMon(cost)} MON.`
+            ? `Not enough ${ASSETS[asset].symbol} — this ride costs ${fmtAsset(asset, cost)}.`
             : !loggedIn
               ? "The agent's booking session is not active."
               : backendBusy
