@@ -7,7 +7,7 @@ import type { Job, Ticket } from "./types";
  */
 
 const W = 820;
-const H = 1180;
+const H = 1080;
 const PAD = 56;
 
 const INK = "#0a0a0b";
@@ -147,18 +147,22 @@ export async function renderTicket(job: Job): Promise<Blob> {
   c.font = `600 ${ts}px ${SANS}`;
   c.fillText(t.to, cx + 40, y + 44);
 
-  // QR on a white quiet zone
+  // QR on a white quiet zone. The agent's PNG is not perfectly square, so fit
+  // it rather than stretch — a distorted QR is a QR that may not scan.
   y += 96;
-  const qs = 300;
-  const qx = (W - qs) / 2;
+  const box = 300;
+  const scale = Math.min(box / qr.naturalWidth, box / qr.naturalHeight);
+  const qw = Math.round(qr.naturalWidth * scale);
+  const qh = Math.round(qr.naturalHeight * scale);
+  const qx = Math.round((W - qw) / 2);
   c.fillStyle = "#ffffff";
-  roundRect(c, qx - 18, y - 18, qs + 36, qs + 36, 20);
+  roundRect(c, qx - 18, y - 18, qw + 36, qh + 36, 20);
   c.fill();
   c.imageSmoothingEnabled = false;
-  c.drawImage(qr, qx, y, qs, qs);
+  c.drawImage(qr, qx, y, qw, qh);
   c.imageSmoothingEnabled = true;
 
-  y += qs + 58;
+  y += box + 58;
 
   // Details
   const rows: [string, string][] = [

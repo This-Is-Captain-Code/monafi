@@ -22,13 +22,6 @@ export const publicClient = createPublicClient({
 
 export const priceWei = () => parseEther(PRICE_MON);
 
-/** Payments already spent on a booking, so the same hash can't be replayed. */
-const used: Map<string, string> = (globalThis as any).__monafiUsedTx ??
-  ((globalThis as any).__monafiUsedTx = new Map());
-
-export const claimedBy = (hash: string) => used.get(hash.toLowerCase()) ?? null;
-export const claim = (hash: string, jobId: string) => used.set(hash.toLowerCase(), jobId);
-
 export type Verdict =
   | { ok: true; value: bigint }
   | { ok: false; reason: string; info?: Record<string, string> };
@@ -77,10 +70,15 @@ async function trace(hash: Hash): Promise<CallFrame | null> {
   }
 }
 
+/**
+ * Confirms a top-up: a settled transfer of MON into the treasury wallet that
+ * the connected rider is responsible for. The amount is whatever they sent —
+ * it becomes their spendable balance.
+ */
 export async function verifyPayment(
   hash: Hash,
   payer: Address,
-  passengers = 1
+  minimumWei = 1n
 ): Promise<Verdict> {
   if (!hasTreasury) return { ok: false, reason: "treasury_not_configured" };
 
@@ -95,7 +93,6 @@ export async function verifyPayment(
   const tx = await publicClient.getTransaction({ hash });
   const treasury = TREASURY.toLowerCase();
   const claimant = payer.toLowerCase();
-  const required = priceWei() * BigInt(passengers);
 
   const frame = await trace(hash);
   const { total, senders } = frame
@@ -126,11 +123,11 @@ export async function verifyPayment(
       },
     };
 
-  if (total < required)
+  if (total < minimumWei)
     return {
       ok: false,
       reason: "payment_too_small",
-      info: { paid: formatEther(total), required: formatEther(required) },
+      info: { paid: formatEther(total), required: formatEther(minimumWei) },
     };
 
   return { ok: true, value: total };

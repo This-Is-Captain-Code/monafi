@@ -36,7 +36,7 @@ const STEP_PHASE: Record<string, string> = {
 const ORDER = ["paid", "resolve", "counter", "fare", "card", "ticket"];
 
 const META: Record<string, { title: string; hint: string }> = {
-  paid:    { title: "Payment confirmed", hint: "MON received on Monad" },
+  paid:    { title: "Fare debited",      hint: "Taken from your escrowed MON balance" },
   resolve: { title: "Route resolved",    hint: "Free text matched to DMRC station names" },
   counter: { title: "At the counter",    hint: "Agent opens the metro widget and sets your route" },
   fare:    { title: "Fare quoted",       hint: "Ticket priced at checkout" },

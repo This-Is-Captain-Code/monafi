@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
 import { backend, BackendError } from "@/lib/backend";
+import { ledger } from "@/lib/ledger";
 import type { Job } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+/** A booking that produced no ticket must not stay charged. */
+async function reconcile(job: Job) {
+  if (job.status !== "failed" && job.status !== "dry_run_ok") return;
+  await ledger.release(job.id, job.error ?? job.status);
+}
 
 export async function GET(
   req: Request,
@@ -13,7 +20,16 @@ export async function GET(
 
   try {
     const job = (await backend.job(jobId, includeQr)) as unknown as Job;
-    return NextResponse.json({ job });
+    await reconcile(job);
+
+    const held = await ledger.heldFor(jobId);
+    const balance = held ? await ledger.balanceOf(held.address) : null;
+
+    return NextResponse.json({
+      job,
+      charged: held ? (-BigInt(held.amount)).toString() : null,
+      balance: balance?.toString() ?? null,
+    });
   } catch (e) {
     const err = e as BackendError;
     return NextResponse.json(
@@ -29,7 +45,9 @@ export async function DELETE(
 ) {
   const { jobId } = await params;
   try {
-    return NextResponse.json(await backend.cancel(jobId));
+    const res = await backend.cancel(jobId);
+    await ledger.release(jobId, "cancelled");
+    return NextResponse.json(res);
   } catch (e) {
     const err = e as BackendError;
     return NextResponse.json(

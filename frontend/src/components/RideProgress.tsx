@@ -3,9 +3,7 @@
 import { useState } from "react";
 import type { Job } from "@/lib/types";
 import { phasesFor, type Phase } from "@/lib/phases";
-import { txUrl } from "@/lib/chain";
-import { shortHash } from "@/lib/format";
-import { Check, Cross, Link, Spinner } from "./Icons";
+import { Check, Cross, Spinner } from "./Icons";
 
 function Bullet({ state }: { state: Phase["state"] }) {
   if (state === "done")
@@ -35,15 +33,13 @@ function Bullet({ state }: { state: Phase["state"] }) {
 
 export function RideProgress({
   job,
-  txHash,
   onCancel,
 }: {
   job: Job | null;
-  txHash?: string;
   onCancel?: () => void;
 }) {
   const [showLog, setShowLog] = useState(false);
-  const phases = phasesFor(job, Boolean(txHash));
+  const phases = phasesFor(job, true);
   const running = job ? !["done", "failed", "dry_run_ok"].includes(job.status) : true;
 
   return (
@@ -85,19 +81,6 @@ export function RideProgress({
         ))}
       </ol>
 
-      {txHash && (
-        <a
-          href={txUrl(txHash)}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center gap-2 rounded-lg border border-edge bg-[#0e0e10] px-3 py-2
-                     text-[12px] transition hover:border-accent/40"
-        >
-          <span className="text-muted">Payment</span>
-          <span className="ml-auto font-mono text-[#c9c9d2]">{shortHash(txHash)}</span>
-          <Link className="h-3 w-3 text-muted" />
-        </a>
-      )}
 
       {job?.status === "failed" && job.error && (
         <p className="mt-3 rounded-lg border border-bad/25 bg-bad/[0.06] px-3 py-2 text-[12px] text-bad">

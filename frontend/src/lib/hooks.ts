@@ -57,3 +57,28 @@ export const useResolve = (q: string, enabled: boolean) =>
     staleTime: 5 * 60_000,
     retry: false,
   });
+
+export type LedgerEntry = {
+  id: string;
+  at: number;
+  amount: string;
+  kind: "topup" | "hold" | "release";
+  txHash?: string;
+  jobId?: string;
+  note?: string;
+};
+
+export type BalanceInfo = {
+  balance: string;
+  pricePerRide: string;
+  ridesLeft: number;
+  history: LedgerEntry[];
+};
+
+export const useBalance = (address?: string) =>
+  useQuery<BalanceInfo>({
+    queryKey: ["balance", address],
+    queryFn: () => json(`/api/balance?address=${address}`),
+    enabled: Boolean(address),
+    refetchInterval: 10_000,
+  });

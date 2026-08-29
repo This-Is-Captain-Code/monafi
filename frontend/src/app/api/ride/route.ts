@@ -1,53 +1,50 @@
 import { NextResponse } from "next/server";
-import { isAddress, isHash, type Address, type Hash } from "viem";
+import { isAddress } from "viem";
 import { backend, BackendError } from "@/lib/backend";
-import { claim, claimedBy, verifyPayment } from "@/lib/payments";
+import { priceWei } from "@/lib/payments";
+import { ledger } from "@/lib/ledger";
 
 export const dynamic = "force-dynamic";
 
-/** Pay first, then book. The payment tx is the receipt the agent works against. */
+/**
+ * Book against the rider's escrowed balance. No wallet signature here — they
+ * paid once, at top-up. This debits the fare and starts the agent, and puts the
+ * debit back if the booking never gets off the ground.
+ */
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as {
     from?: string;
     to?: string;
     passengers?: number;
     address?: string;
-    txHash?: string;
   };
 
-  const { from, to, address, txHash } = body;
+  const { from, to, address } = body;
   const passengers = Math.min(Math.max(Number(body.passengers ?? 1), 1), 6);
 
   if (!from || !to)
     return NextResponse.json({ error: "from_and_to_required" }, { status: 400 });
   if (!address || !isAddress(address))
     return NextResponse.json({ error: "bad_address" }, { status: 400 });
-  if (!txHash || !isHash(txHash))
-    return NextResponse.json({ error: "bad_tx_hash" }, { status: 400 });
 
-  const already = claimedBy(txHash);
-  if (already)
+  const cost = priceWei() * BigInt(passengers);
+  const balance = await ledger.balanceOf(address);
+  if (balance < cost) {
     return NextResponse.json(
-      { error: "payment_already_used", jobId: already },
-      { status: 409 }
-    );
-
-  const verdict = await verifyPayment(txHash as Hash, address as Address, passengers);
-  if (!verdict.ok) {
-    console.error("[ride] payment rejected", verdict.reason, verdict.info ?? {}, txHash);
-    return NextResponse.json(
-      { error: verdict.reason, info: verdict.info },
+      {
+        error: "insufficient_balance",
+        need: cost.toString(),
+        have: balance.toString(),
+      },
       { status: 402 }
     );
   }
 
+  // Start the agent first: the job id is what the debit is keyed on, and a
+  // booking that never starts should never cost anything.
+  let job: { job_id: string; status: string };
   try {
-    const job = await backend.book({ from, to, passengers, pay: "card" });
-    claim(txHash, job.job_id);
-    return NextResponse.json(
-      { jobId: job.job_id, status: job.status, txHash, paid: verdict.value.toString() },
-      { status: 202 }
-    );
+    job = await backend.book({ from, to, passengers, pay: "card" });
   } catch (e) {
     const err = e as BackendError;
     return NextResponse.json(
@@ -55,4 +52,22 @@ export async function POST(req: Request) {
       { status: err.status ?? 502 }
     );
   }
+
+  const held = await ledger.hold(address, cost, job.job_id, `${from} → ${to}`);
+  if (!held) {
+    // Balance moved between the check and the debit. Do not let the ride run
+    // for free — stop the agent and hand back the error.
+    await backend.cancel(job.job_id).catch(() => {});
+    return NextResponse.json({ error: "insufficient_balance" }, { status: 402 });
+  }
+
+  return NextResponse.json(
+    {
+      jobId: job.job_id,
+      status: job.status,
+      charged: cost.toString(),
+      balance: (await ledger.balanceOf(address)).toString(),
+    },
+    { status: 202 }
+  );
 }
