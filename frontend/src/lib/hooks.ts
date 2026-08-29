@@ -1,0 +1,59 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import type { Job, Station } from "./types";
+import { isTerminal } from "./phases";
+
+const json = async (url: string) => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? r.statusText);
+  return r.json();
+};
+
+export type AppConfig = {
+  chainId: number;
+  treasury: string | null;
+  priceMon: string;
+  backend: {
+    reachable: boolean;
+    health: { status?: string; busy?: { id: string } | null } | null;
+    login: { logged_in?: boolean } | null;
+  };
+};
+
+export const useConfig = () =>
+  useQuery<AppConfig>({
+    queryKey: ["config"],
+    queryFn: () => json("/api/config"),
+    refetchInterval: 30_000,
+  });
+
+export const useStations = () =>
+  useQuery<Station[]>({
+    queryKey: ["stations"],
+    queryFn: async () => (await json("/api/stations")).stations as Station[],
+    staleTime: Infinity,
+  });
+
+/** Polls a booking job until it reaches a terminal state. */
+export const useJob = (jobId?: string) =>
+  useQuery<{ job: Job }>({
+    queryKey: ["job", jobId],
+    queryFn: () => json(`/api/ride/${jobId}`),
+    enabled: Boolean(jobId),
+    refetchInterval: (q) => (isTerminal(q.state.data?.job?.status) ? false : 1500),
+  });
+
+/**
+ * Ask the agent's resolver what a piece of free text means. Used only when the
+ * local filter comes up empty — that is where the aliases live ("cp", "ndls",
+ * "huda city centre") and where typos and reordered words get repaired.
+ */
+export const useResolve = (q: string, enabled: boolean) =>
+  useQuery<{ query: string; resolved: import("./types").Resolved }>({
+    queryKey: ["resolve", q],
+    queryFn: () => json(`/api/stations?q=${encodeURIComponent(q)}`),
+    enabled: enabled && q.trim().length >= 2,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
