@@ -163,7 +163,7 @@ export function StationPicker({
                      border border-edge bg-[#131317] p-1 shadow-2xl shadow-black/60"
         >
           <p className="sticky top-0 z-10 flex items-center justify-between bg-[#131317] px-3 py-1.5
-                        text-[10px] uppercase tracking-[0.12em] text-muted">
+                        text-[11.5px] uppercase tracking-[0.12em] text-muted">
             <span>
               {aliased
                 ? resolved?.resolved.ok
@@ -177,11 +177,11 @@ export function StationPicker({
           </p>
 
           {isFetching && suggestions.length === 0 && (
-            <p className="px-3 py-2.5 text-[13px] text-muted">Resolving…</p>
+            <p className="px-3 py-2.5 text-[14.5px] text-muted">Resolving…</p>
           )}
 
           {empty && (
-            <p className="px-3 py-2.5 text-[13px] text-muted">No station matches that.</p>
+            <p className="px-3 py-2.5 text-[14.5px] text-muted">No station matches that.</p>
           )}
 
           <ul>
@@ -196,9 +196,9 @@ export function StationPicker({
                   }`}
                 >
                   <LineDots lines={s.lines} />
-                  <span className="flex-1 truncate text-[14px] text-white">{s.name}</span>
+                  <span className="flex-1 truncate text-[15.5px] text-white">{s.name}</span>
                   {s.is_interchange && (
-                    <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-muted">
+                    <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11.5px] text-muted">
                       interchange
                     </span>
                   )}

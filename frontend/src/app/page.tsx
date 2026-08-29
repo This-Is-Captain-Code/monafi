@@ -6,6 +6,8 @@ import { WalletBar } from "@/components/WalletBar";
 import { MetroArt } from "@/components/MetroArt";
 import { BalanceCard } from "@/components/BalanceCard";
 import { RideComposer } from "@/components/RideComposer";
+import { YieldCard } from "@/components/YieldCard";
+import { IntegrationsCard } from "@/components/IntegrationsCard";
 import { RideProgress } from "@/components/RideProgress";
 import { TicketCard } from "@/components/TicketCard";
 import { useConfig, useJob } from "@/lib/hooks";
@@ -27,13 +29,13 @@ export default function Home() {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col px-5 py-8">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[600px] flex-col px-5 py-8">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">
+          <h1 className="text-[25px] font-semibold tracking-tight">
             mona<span className="text-accent">fi</span>
           </h1>
-          <p className="text-[12px] text-muted">pay everywhere for everything</p>
+          <p className="text-[13.5px] text-muted">pay everywhere for everything</p>
         </div>
         <WalletBar />
       </header>
@@ -55,11 +57,13 @@ export default function Home() {
           <>
             <BalanceCard />
             <RideComposer config={config} onBooked={setJobId} />
+            <YieldCard />
+            <IntegrationsCard />
           </>
         )}
       </div>
 
-      <footer className="mt-auto flex items-center justify-between pt-8 text-[11px] text-muted">
+      <footer className="mt-auto flex items-center justify-between pt-8 text-[12.5px] text-muted">
         <span className="flex items-center gap-1.5">
           <span
             className={`h-1.5 w-1.5 rounded-full ${

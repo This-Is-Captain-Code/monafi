@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * A little metro running along a line, with a wave underneath it. Pure line
- * art so it stays crisp at any size and needs no assets.
+ * Side-view metro on a track, drawn in monafi's palette. Original line art in
+ * the flat two-tone style — outline in the accent, translucent fills, rounded
+ * nose, rolling stock on sleepers — with the wave running underneath it.
  */
 export function MetroArt() {
   return (
-    <div className="animate-risein select-none" aria-hidden>
+    <div className="animate-risein select-none py-2" aria-hidden>
       <svg
         viewBox="0 0 560 200"
         className="h-[200px] w-full"
@@ -15,11 +16,9 @@ export function MetroArt() {
         strokeLinejoin="round"
       >
         <defs>
-          <linearGradient id="rail" x1="0" x2="1">
-            <stop offset="0" stopColor="#836ef9" stopOpacity="0" />
-            <stop offset="0.2" stopColor="#836ef9" stopOpacity="0.7" />
-            <stop offset="0.8" stopColor="#836ef9" stopOpacity="0.7" />
-            <stop offset="1" stopColor="#836ef9" stopOpacity="0" />
+          <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#836ef9" stopOpacity="0.20" />
+            <stop offset="1" stopColor="#836ef9" stopOpacity="0.08" />
           </linearGradient>
           <linearGradient id="wave" x1="0" x2="1">
             <stop offset="0" stopColor="#836ef9" stopOpacity="0" />
@@ -31,64 +30,98 @@ export function MetroArt() {
             <stop offset="0.5" stopColor="#836ef9" stopOpacity="0.22" />
             <stop offset="1" stopColor="#836ef9" stopOpacity="0" />
           </linearGradient>
+          <linearGradient id="rail" x1="0" x2="1">
+            <stop offset="0" stopColor="#836ef9" stopOpacity="0" />
+            <stop offset="0.15" stopColor="#836ef9" stopOpacity="0.6" />
+            <stop offset="0.85" stopColor="#836ef9" stopOpacity="0.6" />
+            <stop offset="1" stopColor="#836ef9" stopOpacity="0" />
+          </linearGradient>
         </defs>
 
-        {/* the line, with stations along it */}
-        <path d="M40 96h480" stroke="url(#rail)" strokeWidth="2" />
-        {[
-          [96, "#eab308"],
-          [176, "#3b82f6"],
-          [384, "#ec4899"],
-          [464, "#22c55e"],
-        ].map(([x, color]) => (
-          <g key={x as number}>
-            <circle cx={x as number} cy="96" r="5.5" fill="#0a0a0b" stroke={color as string} strokeWidth="2" />
-          </g>
-        ))}
-
-        {/* the train */}
-        <g transform="translate(228 42)">
-          {/* body */}
-          <rect
-            x="0"
-            y="8"
-            width="104"
-            height="46"
-            rx="16"
+        <g transform="translate(122 40)">
+          {/* carriage: flat tail, nose rounded into the direction of travel */}
+          <path
+            d="M3 3 H240 C286 3 322 26 325 47 C326 59 317 70 301 70 H3 Z"
+            fill="url(#body)"
             stroke="#836ef9"
-            strokeWidth="2.2"
+            strokeWidth="3"
           />
-          {/* roof line */}
-          <path d="M22 8v-6a6 6 0 0 1 6-6h48a6 6 0 0 1 6 6v6" stroke="#836ef9" strokeWidth="2.2" opacity="0.75" />
-          {/* windscreen */}
-          <rect x="12" y="18" width="34" height="18" rx="6" stroke="#c9c9d2" strokeWidth="1.8" opacity="0.75" />
-          <rect x="58" y="18" width="34" height="18" rx="6" stroke="#c9c9d2" strokeWidth="1.8" opacity="0.75" />
-          {/* door seam */}
-          <path d="M52 12v38" stroke="#c9c9d2" strokeWidth="1.5" opacity="0.35" />
-          {/* headlights */}
-          <circle cx="14" cy="46" r="2.6" fill="#3ecf8e" />
-          <circle cx="90" cy="46" r="2.6" fill="#3ecf8e" />
-          {/* wheels */}
-          <circle cx="30" cy="58" r="5" stroke="#836ef9" strokeWidth="2" />
-          <circle cx="74" cy="58" r="5" stroke="#836ef9" strokeWidth="2" />
-          {/* motion ticks */}
-          <g stroke="#836ef9" strokeWidth="2" opacity="0.5">
-            <path d="M-16 22h-14" />
-            <path d="M-10 34h-22" />
-            <path d="M-16 46h-14" />
-          </g>
+
+          {/* section divider */}
+          <path d="M78 4 V69" stroke="#836ef9" strokeWidth="2.4" opacity="0.55" />
+
+          {/* windows */}
+          {[26, 96].map((x) => (
+            <g key={x}>
+              <rect
+                x={x}
+                y="15"
+                width="34"
+                height="27"
+                rx="4"
+                fill="#836ef9"
+                fillOpacity="0.26"
+                stroke="#836ef9"
+                strokeWidth="2.6"
+              />
+              <path d={`M${x + 17} 24 v9`} stroke="#836ef9" strokeWidth="2.4" opacity="0.85" />
+            </g>
+          ))}
+
+          {/* door, rounded at the top */}
+          <path
+            d="M156 70 V44 a17 17 0 0 1 34 0 V70"
+            fill="#836ef9"
+            fillOpacity="0.20"
+            stroke="#836ef9"
+            strokeWidth="2.8"
+          />
+          <path d="M173 48 v14" stroke="#836ef9" strokeWidth="2.4" opacity="0.85" />
+
+          {/* windscreen tucked into the nose */}
+          <path
+            d="M258 18 V44 a4 4 0 0 0 4 4 H309"
+            stroke="#836ef9"
+            strokeWidth="2.8"
+            opacity="0.9"
+          />
+
+          {/* skirt */}
+          <path d="M3 58 H299" stroke="#836ef9" strokeWidth="2.4" opacity="0.5" />
+          <path d="M3 64 H296" stroke="#836ef9" strokeWidth="2.4" opacity="0.3" />
+
+          {/* bogies */}
+          {[58, 168, 258].map((x) => (
+            <circle
+              key={x}
+              cx={x}
+              cy="78"
+              r="9"
+              fill="#0a0a0b"
+              stroke="#836ef9"
+              strokeWidth="3"
+            />
+          ))}
+        </g>
+
+        {/* rail and sleepers */}
+        <path d="M40 131 H520" stroke="url(#rail)" strokeWidth="4" />
+        <g fill="#836ef9" fillOpacity="0.22">
+          {Array.from({ length: 13 }, (_, i) => (
+            <rect key={i} x={58 + i * 36} y="136" width="17" height="9" rx="2.5" />
+          ))}
         </g>
 
         {/* the wave underneath */}
         <path
-          d="M20 150c40 0 40-26 80-26s40 26 80 26 40-26 80-26 40 26 80 26 40-26 80-26 40 26 80 26"
+          d="M20 172c40 0 40-22 80-22s40 22 80 22 40-22 80-22 40 22 80 22 40-22 80-22 40 22 80 22"
           stroke="url(#wave)"
-          strokeWidth="2.4"
+          strokeWidth="2.6"
         />
         <path
-          d="M20 168c40 0 40-20 80-20s40 20 80 20 40-20 80-20 40 20 80 20 40-20 80-20 40 20 80 20"
+          d="M20 188c40 0 40-17 80-17s40 17 80 17 40-17 80-17 40 17 80 17 40-17 80-17 40 17 80 17"
           stroke="url(#wave2)"
-          strokeWidth="2"
+          strokeWidth="2.2"
         />
       </svg>
     </div>

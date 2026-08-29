@@ -110,10 +110,10 @@ export function BalanceCard() {
       <div className="flex items-start justify-between">
         <div>
           <p className="label">Your balance</p>
-          <p className="mt-2 text-[38px] font-semibold leading-none tracking-tight">
-            {fmtMon(balance)} <span className="text-[20px] text-muted">MON</span>
+          <p className="mt-2 text-[42px] font-semibold leading-none tracking-tight">
+            {fmtMon(balance)} <span className="text-[22px] text-muted">MON</span>
           </p>
-          <p className="mt-2 text-[13px] text-muted">
+          <p className="mt-2 text-[14.5px] text-muted">
             {price > 0n
               ? `${info?.ridesLeft ?? 0} ride${info?.ridesLeft === 1 ? "" : "s"} left · ${fmtMon(price)} MON each`
               : "—"}
@@ -122,14 +122,14 @@ export function BalanceCard() {
 
         <div className="text-right">
           <p className="label">In wallet</p>
-          <p className="mt-2 font-mono text-sm text-[#c9c9d2]">
+          <p className="mt-2 font-mono text-[15px] text-[#c9c9d2]">
             {wallet ? fmtMon(wallet.value, 3) : "—"} MON
           </p>
         </div>
       </div>
 
       {!hasTreasury ? (
-        <p className="mt-5 rounded-xl border border-warn/25 bg-warn/[0.06] px-4 py-3 text-[13px] text-warn">
+        <p className="mt-5 rounded-xl border border-warn/25 bg-warn/[0.06] px-4 py-3 text-[14.5px] text-warn">
           No treasury address configured — top-ups are disabled.
         </p>
       ) : !open ? (
@@ -153,7 +153,7 @@ export function BalanceCard() {
                 onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
                 placeholder="0.0"
               />
-              <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-muted">
+              <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[14.5px] text-muted">
                 MON
               </span>
             </div>
@@ -178,19 +178,19 @@ export function BalanceCard() {
               <button
                 key={p}
                 onClick={() => setAmount(p)}
-                className="rounded-lg border border-edge px-2.5 py-1 font-mono text-[11px] text-muted
+                className="rounded-lg border border-edge px-2.5 py-1 font-mono text-[12.5px] text-muted
                            transition hover:border-accent/40 hover:text-accent"
               >
                 {p}
               </button>
             ))}
             {price > 0n && Number(amount) > 0 && (
-              <span className="text-[11px] text-muted">
+              <span className="text-[12.5px] text-muted">
                 ≈ {Math.floor(Number(parseEther(amount || "0") / price))} rides
               </span>
             )}
             <button
-              className="ml-auto text-[12px] text-muted transition hover:text-[#c9c9d2]"
+              className="ml-auto text-[13.5px] text-muted transition hover:text-[#c9c9d2]"
               onClick={() => setOpen(false)}
             >
               Cancel
@@ -200,19 +200,19 @@ export function BalanceCard() {
       )}
 
       {wrongChain && (
-        <p className="mt-3 text-[12px] text-warn">
+        <p className="mt-3 text-[13.5px] text-warn">
           Your wallet is on another network — switch to {monad.name}.
         </p>
       )}
 
-      {error && <p className="mt-3 text-[12px] text-bad">{error}</p>}
+      {error && <p className="mt-3 text-[13.5px] text-bad">{error}</p>}
 
       {txHash && stage !== "idle" && (
         <a
           href={txUrl(txHash)}
           target="_blank"
           rel="noreferrer"
-          className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-accent hover:underline"
+          className="mt-3 inline-flex items-center gap-1.5 text-[13.5px] text-accent hover:underline"
         >
           View top-up <Link />
         </a>

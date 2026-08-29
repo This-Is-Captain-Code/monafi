@@ -109,7 +109,7 @@ export function RideComposer({
             <button
               key={n}
               onClick={() => setPassengers(n)}
-              className={`h-8 w-8 rounded-lg text-[13px] font-semibold transition ${
+              className={`h-8 w-8 rounded-lg text-[14.5px] font-semibold transition ${
                 passengers === n ? "bg-accent/15 text-accent" : "text-muted hover:text-[#c9c9d2]"
               }`}
             >
@@ -119,19 +119,19 @@ export function RideComposer({
         </div>
 
         <span className="ml-auto text-right">
-          <span className="block text-[17px] font-semibold">{fmtMon(cost)} MON</span>
-          <span className="block text-[11px] text-muted">
+          <span className="block text-[19px] font-semibold">{fmtMon(cost)} MON</span>
+          <span className="block text-[12.5px] text-muted">
             {fmtMon(balance)} MON available
           </span>
         </span>
       </div>
 
-      <button className="btn-primary mt-6 w-full py-3.5 text-[15px]" disabled={blocked} onClick={book}>
+      <button className="btn-primary mt-6 w-full py-3.5 text-[16.5px]" disabled={blocked} onClick={book}>
         {busy && <Spinner />}
         {busy ? "Starting the agent…" : "Book with my balance"}
       </button>
 
-      <p className="mt-3 text-center text-[11.5px] leading-relaxed text-muted">
+      <p className="mt-3 text-center text-[13px] leading-relaxed text-muted">
         {!isConnected
           ? "Connect a wallet to book."
           : shortOnFunds
@@ -144,7 +144,7 @@ export function RideComposer({
       </p>
 
       {error && (
-        <p className="mt-3 rounded-lg border border-bad/25 bg-bad/[0.06] px-3 py-2 text-[12px] text-bad">
+        <p className="mt-3 rounded-lg border border-bad/25 bg-bad/[0.06] px-3 py-2 text-[13.5px] text-bad">
           {error}
         </p>
       )}

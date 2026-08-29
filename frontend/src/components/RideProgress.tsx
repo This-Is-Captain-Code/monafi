@@ -47,7 +47,7 @@ export function RideProgress({
       <div className="flex items-center justify-between">
         <div>
           <p className="label">Agent</p>
-          <p className="mt-1.5 text-[15px] font-semibold">
+          <p className="mt-1.5 text-[16.5px] font-semibold">
             {job?.status === "done"
               ? "Booking complete"
               : job?.status === "failed"
@@ -58,7 +58,7 @@ export function RideProgress({
           </p>
         </div>
         {running && onCancel && (
-          <button className="btn-ghost px-3 py-2 text-[12px] hover:text-bad" onClick={onCancel}>
+          <button className="btn-ghost px-3 py-2 text-[13.5px] hover:text-bad" onClick={onCancel}>
             Cancel
           </button>
         )}
@@ -74,8 +74,8 @@ export function RideProgress({
               )}
             </div>
             <div className={`min-w-0 flex-1 pb-4 ${p.state === "pending" ? "opacity-40" : ""}`}>
-              <p className="text-[14px] font-medium leading-6">{p.title}</p>
-              <p className="truncate text-[12px] leading-5 text-muted">{p.detail ?? p.hint}</p>
+              <p className="text-[15.5px] font-medium leading-6">{p.title}</p>
+              <p className="truncate text-[13.5px] leading-5 text-muted">{p.detail ?? p.hint}</p>
             </div>
           </li>
         ))}
@@ -83,7 +83,7 @@ export function RideProgress({
 
 
       {job?.status === "failed" && job.error && (
-        <p className="mt-3 rounded-lg border border-bad/25 bg-bad/[0.06] px-3 py-2 text-[12px] text-bad">
+        <p className="mt-3 rounded-lg border border-bad/25 bg-bad/[0.06] px-3 py-2 text-[13.5px] text-bad">
           {job.error}
         </p>
       )}
@@ -92,14 +92,14 @@ export function RideProgress({
         <>
           <button
             onClick={() => setShowLog((v) => !v)}
-            className="mt-4 text-[12px] text-muted transition hover:text-[#c9c9d2]"
+            className="mt-4 text-[13.5px] text-muted transition hover:text-[#c9c9d2]"
           >
             {showLog ? "Hide" : "Show"} agent log
           </button>
           {showLog && (
             <pre
               className="thin-scroll mt-2 max-h-56 overflow-auto rounded-lg border border-edge bg-[#0b0b0d]
-                         p-3 font-mono text-[11px] leading-relaxed text-[#8a8a96]"
+                         p-3 font-mono text-[12.5px] leading-relaxed text-[#8a8a96]"
             >
               {job.log_tail.join("\n")}
             </pre>

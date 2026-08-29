@@ -17,7 +17,7 @@ export function WalletBar() {
   if (!isConnected) {
     return (
       <button
-        className="btn-primary py-2.5 text-[13px]"
+        className="btn-primary py-2.5 text-[14.5px]"
         disabled={isPending || !injected}
         onClick={() => injected && connect({ connector: injected })}
       >
@@ -30,7 +30,7 @@ export function WalletBar() {
   if (wrongChain) {
     return (
       <button
-        className="btn-primary bg-warn py-2.5 text-[13px] text-ink shadow-none hover:bg-[#ffb945]"
+        className="btn-primary bg-warn py-2.5 text-[14.5px] text-ink shadow-none hover:bg-[#ffb945]"
         disabled={switching}
         onClick={() => switchChain({ chainId: monad.id })}
       >
@@ -44,7 +44,7 @@ export function WalletBar() {
       onClick={() => disconnect()}
       title="Disconnect"
       className="group flex items-center gap-2.5 rounded-xl border border-edge bg-panel/60 px-3 py-2.5
-                 text-[13px] font-medium text-[#c9c9d2] transition hover:border-[#33333b]"
+                 text-[14.5px] font-medium text-[#c9c9d2] transition hover:border-[#33333b]"
     >
       <span className="h-1.5 w-1.5 rounded-full bg-ok shadow-[0_0_8px_#3ecf8e]" />
       <span className="font-mono">{shortAddr(address)}</span>
